@@ -1,36 +1,11 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LendLoop
 
-## Getting Started
+## Local development
 
-First, run the development server:
+1. Install dependencies with `pnpm install` and copy `.env.example` to `.env.local`.
+2. In your Clerk development application, activate the Convex integration. Copy the publishable key and secret key into the matching entries in `.env.local`.
+3. Run `pnpm exec convex dev` and select your development deployment. The CLI writes its deployment name and URL to `.env.local`. Set `CLERK_JWT_ISSUER_DOMAIN` in that deployment's environment settings to the full Clerk Frontend API URL, including HTTPS. Wait for the functions to sync.
+4. In a second terminal run `pnpm dev`. Open http://localhost:3000 and sign in. The home page displays the Clerk user ID returned by the protected Convex query.
+5. Run `pnpm exec convex run identity:current '{}'` against the same deployment. This call has no user identity and should fail with `UNAUTHENTICATED`.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For the n8n editor run `docker compose up -d` and open http://localhost:5678. Docker persists editor data in a named volume and mounts workflow exports from `n8n/workflows/` at `/workflows`.
