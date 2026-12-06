@@ -1,0 +1,216 @@
+{
+  "id": "lendLoopEvents01",
+  "name": "LendLoop events",
+  "active": false,
+  "nodes": [
+    {
+      "id": "Event",
+      "name": "Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-events",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "bbeedb01-4f5a-4cb3-9616-41c6c659b562"
+    },
+    {
+      "id": "Verify-event",
+      "name": "Verify event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst { headers, body } = $input.first().json;\nconst signature = headers['x-lendloop-signature'];\nconst payload = body?.payload;\nconst reject = status => [{json: {status}}];\nif (typeof payload !== 'string' || !/^[0-9a-f]{64}$/.test(signature ?? '')) return reject(401);\nconst expected = crypto.createHmac('sha256', $env.EVENT_SIGNING_SECRET).update(payload).digest();\nif (!crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return reject(401);\nlet event;\ntry { event = JSON.parse(payload); } catch { return reject(400); }\nif (event?.type !== 'development.ping' || typeof event.eventId !== 'string' ||\n    !Number.isSafeInteger(event.issuedAt) || Math.abs(Date.now() - event.issuedAt) > 300000) return reject(400);\nreturn [{json: {status: 200, eventId: event.eventId}}];"
+      }
+    },
+    {
+      "id": "Accepted",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "Sign-callback",
+      "name": "Sign callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst payload = JSON.stringify({eventId: $input.first().json.eventId, type: 'workflow.completed', issuedAt: Date.now()});\nconst signature = crypto.createHmac('sha256', $env.CALLBACK_SIGNING_SECRET).update(payload).digest('hex');\nreturn [{json: {payload, signature}}];"
+      }
+    },
+    {
+      "id": "Send-callback",
+      "name": "Send callback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_CALLBACK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({payload: $json.payload}) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "Confirmed",
+      "name": "Confirmed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "Reject-event",
+      "name": "Reject event",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"accepted\":false}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Event": {
+      "main": [
+        [
+          {
+            "node": "Verify event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify event": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted": {
+      "main": [
+        [
+          {
+            "node": "Sign callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign callback": {
+      "main": [
+        [
+          {
+            "node": "Send callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send callback": {
+      "main": [
+        [
+          {
+            "node": "Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

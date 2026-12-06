@@ -8,7 +8,10 @@
  * @module
  */
 
+import type * as events from "../events.js";
+import type * as http from "../http.js";
 import type * as identity from "../identity.js";
+import type * as webhooks from "../webhooks.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +20,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  events: typeof events;
+  http: typeof http;
   identity: typeof identity;
+  webhooks: typeof webhooks;
 }>;
 
 /**
