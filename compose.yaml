@@ -3,9 +3,24 @@ services:
     image: docker.n8n.io/n8nio/n8n:stable
     ports:
       - "127.0.0.1:5678:5678"
+    environment:
+      EVENT_SIGNING_SECRET: ${EVENT_SIGNING_SECRET:?Set EVENT_SIGNING_SECRET}
+      CALLBACK_SIGNING_SECRET: ${CALLBACK_SIGNING_SECRET:?Set CALLBACK_SIGNING_SECRET}
+      CONVEX_CALLBACK_URL: ${NEXT_PUBLIC_CONVEX_SITE_URL:?Set NEXT_PUBLIC_CONVEX_SITE_URL}/webhooks/n8n
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
+  ingress:
+    image: nginx:alpine
+    depends_on: [n8n]
+    volumes:
+      - ./n8n/ingress.conf:/etc/nginx/conf.d/default.conf:ro
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    depends_on: [ingress]
+    command: tunnel --no-autoupdate --url http://ingress:8080
 
 volumes:
   n8n_data:
