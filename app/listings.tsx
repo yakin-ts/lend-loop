@@ -7,22 +7,49 @@ import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../convex/_generated/api";
 
+import { BorrowTool } from "./borrow-tool";
+
 type Listing = FunctionReturnType<typeof api.listings.board>[number];
 const button = "rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:border-emerald-800 disabled:opacity-50";
 const input = "mt-1 block w-full rounded-md border border-stone-400 bg-white px-3 py-2 normal-case";
 
 export function PublicBoard() {
   const tools = useQuery(api.listings.publicBoard);
-  return <section className="space-y-3">
-    <h2 className="font-serif text-3xl text-emerald-950">Available tools</h2>
-    {!tools ? <p>Loading tools…</p> : tools.length === 0 ? <p className="rounded-lg border border-dashed border-stone-300 p-6 text-stone-600">No tools are available to borrow yet.</p> :
-      <table className="w-full border-separate border-spacing-0 rounded-lg border border-stone-300 bg-white p-4 text-left">
-        <thead><tr><th scope="col">Name</th><th scope="col">Category</th></tr></thead>
-        <tbody>{tools.map((tool, index) => <tr key={index} className="border-t">
-          <td className="py-2">{tool.name}</td><td>{tool.category}</td>
-        </tr>)}</tbody>
-      </table>}
-  </section>;
+  return (
+    <section aria-labelledby="available-tools" className="space-y-4">
+      <h2 id="available-tools" className="font-serif text-3xl tracking-tight text-emerald-950">
+        Available tools
+      </h2>
+      <div className="overflow-hidden rounded-xl border border-stone-300 bg-white">
+        {tools?.length ? (
+          <table aria-labelledby="available-tools" className="w-full table-fixed text-left">
+            <thead className="border-b border-stone-200 bg-stone-100 text-xs font-semibold text-stone-600">
+              <tr>
+                <th scope="col" className="w-3/5 px-4 py-3 sm:px-6">Tool name</th>
+                <th scope="col" className="px-4 py-3 sm:px-6">Category</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-200">
+              {tools.map((tool, index) => (
+                <tr key={index}>
+                  <td className="px-4 py-4 font-medium text-emerald-950 wrap-anywhere sm:px-6">{tool.name}</td>
+                  <td className="px-4 py-4 sm:px-6">
+                    <span className="inline-block max-w-full rounded-md bg-emerald-50 px-2 py-1 text-sm text-emerald-900 wrap-anywhere">
+                      {tool.category}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p role="status" className="px-4 py-8 text-stone-600 sm:px-6">
+            {tools ? "No tools are available to borrow right now." : "Loading tools…"}
+          </p>
+        )}
+      </div>
+    </section>
+  );
 }
 
 function ListingForm({ listing, close }: { listing?: Listing; close: () => void }) {
@@ -54,7 +81,7 @@ function ListingForm({ listing, close }: { listing?: Listing; close: () => void 
       <input className={input} name={field} required maxLength={field === "category" ? 60 : 100} defaultValue={listing?.[field]} />
     </label>)}
     <label className="block">Description<textarea className={input} name="description" required maxLength={2000} defaultValue={listing?.description} /></label>
-    <label className="block"><input type="checkbox" name="available" defaultChecked={listing?.available ?? true} /> Available to borrow</label>
+    <label className="block"><input type="checkbox" name="available" defaultChecked={listing?.acceptingRequests ?? true} /> Accept borrowing requests</label>
     {error && <p role="alert">{error}</p>}
     <div className="flex gap-2"><button className={button} disabled={busy}>{busy ? "Saving…" : "Save listing"}</button>
       <button className={button} type="button" disabled={busy} onClick={close}>Cancel</button></div>
@@ -91,8 +118,9 @@ function MemberBoard({ mine }: { mine: boolean }) {
     {!tools ? <p>Loading listings…</p> : !visible.length ? <p className="rounded-lg border border-dashed border-stone-300 p-6">{mine ? "Your tools will appear here. Add your first listing to get started." : "No listings to show."}</p> :
       <ul className="grid gap-4 sm:grid-cols-2">{visible.map(tool => <li key={tool._id} className="min-w-0 space-y-2 rounded-lg border border-stone-300 bg-white p-5 wrap-anywhere">
         <h3 className="font-serif text-2xl text-emerald-950">{tool.name}</h3>
-        <p>{tool.category} · {tool.available ? "Available" : "Unavailable"}</p>
+        <p>{tool.category} · {tool.reservation ? `Reserved · ${tool.reservation.startDate} through ${tool.reservation.endDate}` : tool.available ? "Available" : "Unavailable"}</p>
         <p>Condition: {tool.condition}</p><p className="whitespace-pre-wrap">{tool.description}</p>
+        {!tool.mine && tool.acceptingRequests && <BorrowTool listingId={tool._id} reserved={Boolean(tool.reservation)} />}
         {tool.mine && <div className="flex gap-2">
           <button className={button} onClick={() => setEditor(tool)}>Edit</button>
           <button className={button} onClick={() => removeListing(tool)}>Remove</button>
@@ -109,3 +137,6 @@ export function ListingsScreen({ mine = false }: { mine?: boolean }) {
   if (isSignedIn) return <p role="alert">Your session could not be verified. Please sign in again.</p>;
   return mine ? <section><h1 className="font-serif text-3xl">My listings</h1><p className="mt-3">Sign in to manage your tools.</p></section> : <PublicBoard />;
 }
+
+
+

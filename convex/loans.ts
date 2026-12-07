@@ -28,6 +28,15 @@ async function lenderLoan(ctx: MutationCtx, id: Id<"loans">, expected: "pending"
   return loan;
 }
 
+async function bookingConflict(ctx: MutationCtx, listingId: Id<"listings">, startDate: string, endDate: string) {
+  const overlap = await ctx.db.query("loans").withIndex("by_listing_status_end", q =>
+    q.eq("listingId", listingId).eq("status", "approved").gte("endDate", startDate)
+  ).filter(q => q.lte(q.field("startDate"), endDate)).first();
+  if (!overlap) return null;
+  const dates = overlap.startDate === overlap.endDate ? "on " + overlap.startDate : "from " + overlap.startDate + " through " + overlap.endDate;
+  return { code: "BOOKING_CONFLICT" as const, message: `This tool is already booked ${dates}.` };
+}
+
 export const request = mutation({
   args: { listingId: v.id("listings"), startDate: v.string(), endDate: v.string() },
   handler: async (ctx, { listingId, startDate, endDate }) => {
@@ -37,6 +46,8 @@ export const request = mutation({
     }
     const listing = await availableListing(ctx, listingId);
     if (borrower === listing.owner) throw new ConvexError("You cannot borrow your own tool.");
+    const conflict = await bookingConflict(ctx, listingId, startDate, endDate);
+    if (conflict) return conflict;
     return ctx.db.insert("loans", {
       listingId, toolName: listing.name, lender: listing.owner, borrower, startDate, endDate, status: "pending",
     });
@@ -52,10 +63,8 @@ export const approve = mutation({
     await availableListing(ctx, loan.listingId);
     if (loan.endDate < today()) throw new ConvexError("The requested dates have passed.");
     // Reading this index range inside the write transaction makes racing approvals conflict.
-    const overlap = await ctx.db.query("loans").withIndex("by_listing_status_end", q =>
-      q.eq("listingId", loan.listingId).eq("status", "approved").gte("endDate", loan.startDate)
-    ).filter(q => q.lte(q.field("startDate"), loan.endDate)).first();
-    if (overlap) throw new ConvexError("An approved loan overlaps these dates.");
+    const conflict = await bookingConflict(ctx, loan.listingId, loan.startDate, loan.endDate);
+    if (conflict) return conflict;
     await ctx.db.patch("loans", loanId, { status: "approved", decidedAt: Date.now() });
   },
 });
@@ -87,3 +96,6 @@ export const history = query({
     return scoped.order("desc").paginate(paginationOpts);
   },
 });
+
+
+
