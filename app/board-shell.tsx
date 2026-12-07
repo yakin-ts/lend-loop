@@ -43,8 +43,8 @@ function Navigation() {
   return <header className="border-b border-stone-300 bg-white">
     <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
       <Link href="/" className="mr-auto font-serif text-3xl font-bold tracking-tight text-emerald-950">LendLoop</Link>
-      {isSignedIn && <nav aria-label="Listings" className="flex gap-4 text-sm font-medium">
-        {([["/", "Tool board"], ["/my-listings", "My listings"]] as const).map(([href, label]) =>
+      {isSignedIn && <nav aria-label="Listings" className="flex flex-wrap gap-x-4 text-sm font-medium">
+        {([["/", "Tool board"], ["/my-listings", "My listings"], ["/my-requests", "My requests"], ["/incoming-requests", "Incoming requests"]] as const).map(([href, label]) =>
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
             className="py-2 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8">{label}</Link>)}
       </nav>}
@@ -68,3 +68,4 @@ export function BoardShell({ children }: { children: ReactNode }) {
     <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:py-12">{children}<Diagnostics /></main>
   </ConvexProviderWithClerk>;
 }
+

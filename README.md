@@ -37,3 +37,7 @@ Loan requests use inclusive UTC calendar dates in YYYY-MM-DD format. A request c
 Only the listing's lender can move a pending loan to approved or declined, or an approved loan to returned. Returning a tool releases its reservation. Archiving a listing closes it to new requests and approvals. Existing requests can still be declined and approved loans can still be returned. Each participant can read their own paginated history, including the original tool name.
 
 Run `node scripts/check-loans.mjs` against your configured development deployment to exercise these rules, including racing approvals. The check creates synthetic participants and archives its test listing. Its loan records remain available for history verification.
+
+### Two-session browser check
+
+Start the app on port 3107, or set `APP_ORIGIN` to its local URL. With a Clerk development instance and Edge installed, run `node --env-file=.env.local scripts/check-loan-ui.mjs`. Set `BROWSER_CHANNEL=chrome` to use Chrome. The check creates two temporary development accounts, uses separate browser contexts for the borrower and lender, and drives listing creation, request, approval, conflict feedback and return through the UI. It archives the listing and deletes the temporary accounts after the run.

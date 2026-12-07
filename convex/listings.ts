@@ -29,12 +29,22 @@ async function requireOwner(ctx: QueryCtx, id: Id<"listings">) {
   if (!listing || listing.archived || listing.owner !== owner) throw new ConvexError("Listing unavailable for editing.");
 }
 
+async function firstReservation(ctx: QueryCtx, listingId: Id<"listings">) {
+  const loan = await ctx.db.query("loans").withIndex("by_listing_status_end", q =>
+    q.eq("listingId", listingId).eq("status", "approved")
+  ).first();
+  return loan && { startDate: loan.startDate, endDate: loan.endDate };
+}
+
 export const publicBoard = query({
   args: {},
   returns: v.array(v.object({ name: v.string(), category: v.string() })),
   handler: async (ctx) => {
     const rows = await ctx.db.query("listings").withIndex("by_archived_available", q => q.eq("archived", false).eq("available", true)).collect();
-    return rows.map(({ name, category }) => ({ name, category }));
+    const tools = await Promise.all(rows.map(async ({ _id, name, category }) =>
+      await firstReservation(ctx, _id) ? null : { name, category }
+    ));
+    return tools.filter(tool => tool !== null);
   },
 });
 
@@ -47,8 +57,12 @@ export const board = query({
       ? listings.withIndex("by_owner_archived", q => q.eq("owner", owner).eq("archived", false))
       : listings.withIndex("by_archived_available", q => q.eq("archived", false))
     ).collect();
-    return rows.map(({ _id, name, category, condition, description, available, owner: lender }) => ({
-      _id, name, category, condition, description, available, mine: lender === owner,
+    return Promise.all(rows.map(async ({ _id, name, category, condition, description, available, owner: lender }) => {
+      const reservation = await firstReservation(ctx, _id);
+      return {
+        _id, name, category, condition, description, mine: lender === owner,
+        acceptingRequests: available, available: available && !reservation, reservation,
+      };
     }));
   },
 });
@@ -76,5 +90,6 @@ export const remove = mutation({
     await ctx.db.patch("listings", id, { archived: true });
   },
 });
+
 
 

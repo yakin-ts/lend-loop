@@ -39,10 +39,11 @@ try {
     ...["approve", "decline", "confirmReturn"].map(fn =>
       assert.rejects(transition(fn, ids[0], borrowers[0]), /unavailable for this action/)),
   ]);
-  const race = await Promise.allSettled(ids.map(id => transition("approve", id)));
-  assert.equal(race.filter(r => r.status === "fulfilled").length, 1);
-  const loser = race.findIndex(r => r.status === "rejected");
-  assert.match(String(race[loser].reason), /overlaps these dates/);
+  const race = await Promise.all(ids.map(id => transition("approve", id)));
+  assert.equal(race.filter(result => result === null).length, 1);
+  const loser = race.findIndex(result => result?.code === "BOOKING_CONFLICT");
+  assert.ok(loser >= 0);
+  assert.equal((await request(borrowers[0], day(3), day(3))).code, "BOOKING_CONFLICT");
   const winner = 1 - loser;
   const adjacent = await request(borrowers[0], day(5), day(5));
   await transition("approve", adjacent);
@@ -70,3 +71,4 @@ try {
 } finally {
   if (!archived) await run("listings:remove", { id: listingId }, lender);
 }
+
