@@ -29,3 +29,11 @@ The signed-in **Send development event** button calls `events:trigger`. Convex c
 ### Reusing the transport
 
 Future event producers can call `sendEvent(eventId, type)` in a Convex action and extend the n8n workflow's verified event dispatch before **Sign callback**. Both endpoints accept a JSON envelope with a string field named `payload`. The signature header is `X-LendLoop-Signature`, the lowercase hex HMAC-SHA256 over the exact UTF-8 bytes of that string. Each direction uses its own key. Receivers allow five minutes of clock skew. Route each new event type to its handler and complete its work before sending the receipt.
+
+## Borrowing rules
+
+Loan requests use inclusive UTC calendar dates in YYYY-MM-DD format. A request can start today and a one-day loan is valid. Pending requests may overlap. Approval rechecks availability and rejects a request whose entire date range has passed. Two approved loans for the same tool cannot share a calendar day. The overlap read and status update run in one Convex mutation.
+
+Only the listing's lender can move a pending loan to approved or declined, or an approved loan to returned. Returning a tool releases its reservation. Archiving a listing closes it to new requests and approvals. Existing requests can still be declined and approved loans can still be returned. Each participant can read their own paginated history, including the original tool name.
+
+Run `node scripts/check-loans.mjs` against your configured development deployment to exercise these rules, including racing approvals. The check creates synthetic participants and archives its test listing. Its loan records remain available for history verification.
