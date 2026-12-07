@@ -2,6 +2,8 @@
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
+import { member } from "./lib/member";
+
 const fields = {
   name: v.string(), category: v.string(), condition: v.string(),
   description: v.string(), available: v.boolean(),
@@ -19,12 +21,6 @@ function clean(input: Details) {
     condition: field(input.condition, "Condition", 100), description: field(input.description, "Description", 2000),
     available: input.available,
   };
-}
-
-async function member(ctx: QueryCtx) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Sign in required.");
-  return identity.tokenIdentifier;
 }
 
 async function requireOwner(ctx: QueryCtx, id: Id<"listings">) {
@@ -80,4 +76,5 @@ export const remove = mutation({
     await ctx.db.patch("listings", id, { archived: true });
   },
 });
+
 
