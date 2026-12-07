@@ -2,4 +2,4 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 
 export default clerkMiddleware();
 
-export const config = { matcher: ["/"] };
+export const config = { matcher: ["/", "/my-listings/:path*"] };

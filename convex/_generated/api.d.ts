@@ -11,6 +11,7 @@
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as identity from "../identity.js";
+import type * as listings from "../listings.js";
 import type * as webhooks from "../webhooks.js";
 
 import type {
@@ -23,6 +24,7 @@ declare const fullApi: ApiFromModules<{
   events: typeof events;
   http: typeof http;
   identity: typeof identity;
+  listings: typeof listings;
   webhooks: typeof webhooks;
 }>;
 
