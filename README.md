@@ -17,18 +17,70 @@ The signed-in **Send development event** button calls `events:trigger`. Convex c
 3. Import and publish the workflow once, then restart n8n to register its production webhook. The named volume retains the published workflow. Reimport and republish after changing the export.
 
    ```powershell
+   docker compose --env-file .env.local exec -T n8n n8n import:workflow --input=/workflows/errors.json
+   docker compose --env-file .env.local exec -T n8n n8n publish:workflow --id=lendLoopErrors01
    docker compose --env-file .env.local exec -T n8n n8n import:workflow --input=/workflows/events.json
    docker compose --env-file .env.local exec -T n8n n8n publish:workflow --id=lendLoopEvents01
    docker compose --env-file .env.local restart n8n
    ```
 
-4. Read the HTTPS `trycloudflare.com` origin from `docker compose --env-file .env.local logs tunnel`. Set `N8N_WEBHOOK_URL` on Convex to that origin plus `/webhook/lendloop-events`. Refresh this setting whenever the quick tunnel restarts and gets a new origin. For a persistent setup, point a named tunnel hostname at `http://ingress:8080` with the same path. Docker sends callbacks directly to `https://<deployment>.convex.site/webhooks/n8n`.
-5. Sync with `pnpm exec convex dev --once`, start the app with `pnpm dev`, sign in and press **Send development event**. Cross-check the displayed event ID and its `confirmedAt` in the Convex `workflowEvents` table.
-6. Run `node --env-file=.env.local scripts/check-webhook-signatures.mjs <full-public-webhook-url>` to send a deliberately invalid HMAC to each receiver. Both must return HTTP 401. A signed-out `pnpm exec convex run events:trigger` must fail with `UNAUTHENTICATED`.
+4. **Give hosted Convex the address of your local n8n webhook.** From the project folder in PowerShell, find the public address Cloudflare assigned when the current tunnel started.
+
+   ```powershell
+   $container = docker compose --env-file .env.local ps -q tunnel
+   $started = docker inspect --format '{{.State.StartedAt}}' $container
+   docker compose --env-file .env.local logs --since $started tunnel | Select-String 'https://[a-z0-9-]+\.trycloudflare\.com'
+   ```
+
+   Copy the full address beginning with `https://` and ending in `.trycloudflare.com`. If the container ID is empty, run the Compose startup command in step 2. If the tunnel just started and the address hasn't appeared, rerun the logs command.
+
+   ```powershell
+   $origin = Read-Host 'Paste the HTTPS tunnel address'
+   $webhookUrl = $origin.Trim().TrimEnd('/') + '/webhook/lendloop-events'
+   pnpm exec convex env set N8N_WEBHOOK_URL $webhookUrl
+   pnpm exec convex env get N8N_WEBHOOK_URL
+   ```
+
+   The last command should print your tunnel address followed by `/webhook/lendloop-events`. This is where **Convex sends events to n8n**. Repeat step 4 whenever restarting the quick tunnel gives it a new address. A named tunnel can provide a stable hostname by forwarding to `http://ingress:8080` with the same webhook path.
+
+   For **n8n’s reply to Convex**, Docker Compose already builds the callback URL from `NEXT_PUBLIC_CONVEX_SITE_URL` in `.env.local`, appending `/webhooks/n8n`. Only the trip from Convex into Docker needs the tunnel.
+
+5. **Send one real event.** In the project folder, run the following commands and leave the app running.
+
+   ```powershell
+   pnpm exec convex dev --once
+   pnpm dev
+   ```
+
+   Open the local URL printed by Next.js, sign in, expand **Development checks** below the board, and click **Send development event**. Look for **Callback verified for event** followed by an ID. In the Convex Dashboard, select the same development deployment, open **Data → workflowEvents**, and find the row whose `_id` matches. Its `type` should be `development.ping` and `confirmedAt` should contain a timestamp. That timestamp is written when Convex verifies n8n’s signed reply.
+
+6. **Check that both receivers reject an invalid signature.** Open a second PowerShell terminal in the project folder. Read back the URL saved in step 4 and pass it to the check.
+
+   ```powershell
+   $webhookUrl = pnpm exec convex env get N8N_WEBHOOK_URL
+   node --env-file=.env.local scripts/check-webhook-signatures.mjs $webhookUrl
+   ```
+
+   A passing run prints both lines below. HTTP 401 is the expected result because the script deliberately signs each request incorrectly.
+
+   ```text
+   n8n event: rejected invalid HMAC (401)
+   Convex callback: rejected invalid HMAC (401)
+   ```
+
+   Finally, run `pnpm exec convex run events:trigger` in that terminal. The CLI call has no Clerk user session, even while your browser is signed in. It should exit with `UNAUTHENTICATED`, confirming that a signed-out caller cannot trigger an event.
 
 ### Reusing the transport
 
 Future event producers can call `sendEvent(eventId, type)` in a Convex action and extend the n8n workflow's verified event dispatch before **Sign callback**. Both endpoints accept a JSON envelope with a string field named `payload`. The signature header is `X-LendLoop-Signature`, the lowercase hex HMAC-SHA256 over the exact UTF-8 bytes of that string. Each direction uses its own key. Receivers allow five minutes of clock skew. Route each new event type to its handler and complete its work before sending the receipt.
+
+## Loan notifications
+
+A request atomically queues a lender notification. Approval and decline queue borrower notifications. The signed n8n envelope contains the stable event ID, event type, recipient identifier and signing timestamp. The loan ID stays in Convex. A verified callback marks that same event delivered and records its first confirmation time. That row is the durable mock notification log.
+
+Convex schedules up to three attempts, initially immediately, then 15 and 60 seconds after the preceding attempt. After a final 180-second acknowledgment window, an unconfirmed event appears under **Moderation → Failed notifications**. A late valid receipt reconciles the event to delivered. The recipient can see their ten most recent delivered events in the notification bell beside their account menu. The linked n8n error workflow records the failed execution and node for diagnosis.
+
+With the webhook running, execute `node scripts/check-notifications.mjs` against the development deployment to check recipient isolation, all three transitions and duplicate confirmation.
 
 ## Borrowing rules
 

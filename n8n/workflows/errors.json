@@ -1,0 +1,47 @@
+{
+  "id": "lendLoopErrors01",
+  "name": "LendLoop workflow errors",
+  "active": false,
+  "nodes": [
+    {
+      "id": "errors",
+      "name": "Workflow failure",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "record",
+      "name": "Log failed execution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const {workflow, execution} = $input.first().json;\nconst record = {workflowId: workflow.id, executionId: execution?.id ?? null, failedNode: execution?.lastNodeExecuted ?? null};\nconsole.error('LendLoop workflow failure', record);\nreturn [{json: record}];"
+      }
+    }
+  ],
+  "connections": {
+    "Workflow failure": {
+      "main": [
+        [
+          {
+            "node": "Log failed execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

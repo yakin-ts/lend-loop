@@ -1,4 +1,4 @@
-﻿import { defineSchema, defineTable } from "convex/server";
+import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
@@ -30,5 +30,13 @@ export default defineSchema({
   workflowEvents: defineTable({
     type: v.string(),
     confirmedAt: v.optional(v.number()),
-  }),
+    readAt: v.optional(v.number()),
+    recipient: v.optional(v.string()),
+    loanId: v.optional(v.id("loans")),
+    attempts: v.optional(v.number()),
+    delivery: v.optional(v.union(v.literal("pending"), v.literal("delivered"), v.literal("exhausted"))),
+  }).index("by_recipient_delivery", ["recipient", "delivery"]).index("by_delivery", ["delivery"]),
 });
+
+
+
