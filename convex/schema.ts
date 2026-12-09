@@ -1,7 +1,9 @@
-import { defineSchema, defineTable } from "convex/server";
+﻿import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  admins: defineTable({ clerkUserId: v.string() }).index("by_user", ["clerkUserId"]),
+  trustedLenders: defineTable({ owner: v.string() }).index("by_owner", ["owner"]),
   listings: defineTable({
     name: v.string(),
     category: v.string(),
@@ -30,6 +32,3 @@ export default defineSchema({
     confirmedAt: v.optional(v.number()),
   }),
 });
-
-
-

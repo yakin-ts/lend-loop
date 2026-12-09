@@ -39,6 +39,8 @@ function DevelopmentEvent() {
 
 function Navigation() {
   const path = usePathname();
+  const { isAuthenticated } = useConvexAuth();
+  const admin = useQuery(api.admin.canModerate, isAuthenticated ? {} : "skip");
   const { isSignedIn, isLoaded } = useAuth();
   return <header className="border-b border-stone-300 bg-white">
     <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
@@ -47,6 +49,7 @@ function Navigation() {
         {([["/", "Tool board"], ["/my-listings", "My listings"], ["/my-requests", "My requests"], ["/incoming-requests", "Incoming requests"]] as const).map(([href, label]) =>
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
             className="py-2 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8">{label}</Link>)}
+        {admin && <Link href="/admin" aria-current={path === "/admin" ? "page" : undefined} className="py-2 aria-[current=page]:underline">Moderation</Link>}
       </nav>}
       {isSignedIn ? <UserButton /> : isLoaded && <SignInButton mode="modal"><button className="rounded-md bg-emerald-900 px-5 py-2 text-sm font-semibold text-white">Sign in</button></SignInButton>}
     </div>
@@ -68,4 +71,3 @@ export function BoardShell({ children }: { children: ReactNode }) {
     <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:py-12">{children}<Diagnostics /></main>
   </ConvexProviderWithClerk>;
 }
-

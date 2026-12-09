@@ -58,9 +58,12 @@ export const board = query({
       : listings.withIndex("by_archived_available", q => q.eq("archived", false))
     ).collect();
     return Promise.all(rows.map(async ({ _id, name, category, condition, description, available, owner: lender }) => {
-      const reservation = await firstReservation(ctx, _id);
+      const [reservation, trusted] = await Promise.all([
+        firstReservation(ctx, _id),
+        ctx.db.query("trustedLenders").withIndex("by_owner", q => q.eq("owner", lender)).unique(),
+      ]);
       return {
-        _id, name, category, condition, description, mine: lender === owner,
+        _id, name, category, condition, description, mine: lender === owner, trustedLender: trusted !== null,
         acceptingRequests: available, available: available && !reservation, reservation,
       };
     }));
@@ -90,6 +93,3 @@ export const remove = mutation({
     await ctx.db.patch("listings", id, { archived: true });
   },
 });
-
-
-

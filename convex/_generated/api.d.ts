@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as admin from "../admin.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as identity from "../identity.js";
@@ -23,6 +24,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
   events: typeof events;
   http: typeof http;
   identity: typeof identity;
