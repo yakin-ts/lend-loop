@@ -83,3 +83,12 @@ export const revokeTrust = mutation({
     if (trusted) await ctx.db.delete("trustedLenders", trusted._id);
   },
 });
+
+export const exhaustedNotifications = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    await requireAdmin(ctx);
+    return ctx.db.query("workflowEvents").withIndex("by_delivery", q => q.eq("delivery", "exhausted"))
+      .order("desc").paginate(paginationOpts);
+  },
+});

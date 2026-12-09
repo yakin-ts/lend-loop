@@ -14,7 +14,7 @@ export const confirm = internalMutation({
     const id = ctx.db.normalizeId("workflowEvents", eventId);
     const event = id && await ctx.db.get("workflowEvents", id);
     if (!event) return false;
-    if (event.confirmedAt === undefined) await ctx.db.patch("workflowEvents", event._id, { confirmedAt: Date.now() });
+    if (event.confirmedAt === undefined) await ctx.db.patch("workflowEvents", event._id, { confirmedAt: Date.now(), ...(event.recipient && { delivery: "delivered" as const }) });
     return true;
   },
 });
@@ -35,3 +35,4 @@ export const trigger = action({
     return id;
   },
 });
+

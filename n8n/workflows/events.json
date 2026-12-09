@@ -1,6 +1,6 @@
 {
   "id": "lendLoopEvents01",
-  "name": "LendLoop events",
+  "name": "LendLoop events and notifications",
   "active": false,
   "nodes": [
     {
@@ -30,7 +30,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst { headers, body } = $input.first().json;\nconst signature = headers['x-lendloop-signature'];\nconst payload = body?.payload;\nconst reject = status => [{json: {status}}];\nif (typeof payload !== 'string' || !/^[0-9a-f]{64}$/.test(signature ?? '')) return reject(401);\nconst expected = crypto.createHmac('sha256', $env.EVENT_SIGNING_SECRET).update(payload).digest();\nif (!crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return reject(401);\nlet event;\ntry { event = JSON.parse(payload); } catch { return reject(400); }\nif (event?.type !== 'development.ping' || typeof event.eventId !== 'string' ||\n    !Number.isSafeInteger(event.issuedAt) || Math.abs(Date.now() - event.issuedAt) > 300000) return reject(400);\nreturn [{json: {status: 200, eventId: event.eventId}}];"
+        "jsCode": "const crypto = require('crypto');\nconst { headers, body } = $input.first().json;\nconst signature = headers['x-lendloop-signature'];\nconst payload = body?.payload;\nconst reject = status => [{json: {status}}];\nif (typeof payload !== 'string' || !/^[0-9a-f]{64}$/.test(signature ?? '')) return reject(401);\nconst expected = crypto.createHmac('sha256', $env.EVENT_SIGNING_SECRET).update(payload).digest();\nif (!crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return reject(401);\nlet event;\ntry { event = JSON.parse(payload); } catch { return reject(400); }\nconst notification = ['loan.requested', 'loan.approved', 'loan.declined'].includes(event?.type);\nif ((!notification && event?.type !== 'development.ping') || (notification && typeof event.recipient !== 'string') || typeof event.eventId !== 'string' ||\n    !Number.isSafeInteger(event.issuedAt) || Math.abs(Date.now() - event.issuedAt) > 300000) return reject(400);\nreturn [{json: {status: 200, eventId: event.eventId}}];"
       }
     },
     {
@@ -211,6 +211,7 @@
   "settings": {
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "none"
+    "saveDataErrorExecution": "none",
+    "errorWorkflow": "lendLoopErrors01"
   }
 }

@@ -4,6 +4,8 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { member } from "./lib/member";
 
+import { enqueue } from "./notifications";
+
 function today() {
   return new Date(Date.now()).toISOString().slice(0, 10);
 }
@@ -48,9 +50,11 @@ export const request = mutation({
     if (borrower === listing.owner) throw new ConvexError("You cannot borrow your own tool.");
     const conflict = await bookingConflict(ctx, listingId, startDate, endDate);
     if (conflict) return conflict;
-    return ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       listingId, toolName: listing.name, lender: listing.owner, borrower, startDate, endDate, status: "pending",
     });
+    await enqueue(ctx, loanId, "loan.requested", listing.owner);
+    return loanId;
   },
 });
 
@@ -66,14 +70,16 @@ export const approve = mutation({
     const conflict = await bookingConflict(ctx, loan.listingId, loan.startDate, loan.endDate);
     if (conflict) return conflict;
     await ctx.db.patch("loans", loanId, { status: "approved", decidedAt: Date.now() });
+    await enqueue(ctx, loanId, "loan.approved", loan.borrower);
   },
 });
 
 export const decline = mutation({
   args: loanArgs,
   handler: async (ctx, { loanId }) => {
-    await lenderLoan(ctx, loanId, "pending");
+    const loan = await lenderLoan(ctx, loanId, "pending");
     await ctx.db.patch("loans", loanId, { status: "declined", decidedAt: Date.now() });
+    await enqueue(ctx, loanId, "loan.declined", loan.borrower);
   },
 });
 
@@ -96,6 +102,7 @@ export const history = query({
     return scoped.order("desc").paginate(paginationOpts);
   },
 });
+
 
 
 

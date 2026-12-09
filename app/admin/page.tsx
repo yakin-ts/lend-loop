@@ -8,7 +8,7 @@ import { api } from "../../convex/_generated/api";
 const button = "min-h-10 rounded-md border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-50";
 const normal = button + " border-stone-300 bg-white text-emerald-950 hover:bg-stone-100";
 const danger = button + " border-red-200 bg-white text-red-800 hover:bg-red-50";
-const sections = ["Listings", "Trusted lenders", "Loans"] as const;
+const sections = ["Listings", "Trusted lenders", "Loans", "Failed notifications"] as const;
 type Section = typeof sections[number];
 
 function userLabel(owner: string) {
@@ -104,6 +104,16 @@ function Loans() {
   </Results>;
 }
 
+function FailedNotifications() {
+  const rows = usePaginatedQuery(api.admin.exhaustedNotifications, {}, { initialNumItems: 20 });
+  return <Results status={rows.status} loadMore={() => rows.loadMore(20)} empty="No exhausted deliveries.">
+    {rows.results.map(row => <li className="space-y-1 p-5" key={row._id}>
+      <strong>{row.type}</strong><p>Delivery exhausted after {row.attempts} attempts.</p>
+      <p className="text-sm">Event {row._id}</p>
+    </li>)}
+  </Results>;
+}
+
 function ModerationPanel() {
   const [section, setSection] = useState<Section>("Listings");
   const [message, setMessage] = useState("");
@@ -117,7 +127,7 @@ function ModerationPanel() {
       <h2 className="border-b border-stone-200 bg-stone-100 px-5 py-3 font-semibold text-emerald-950">
         {section === "Listings" ? "Active listings" : section === "Loans" ? "Loan history" : section}
       </h2>
-      {section === "Listings" ? <Listings /> : section === "Loans" ? <Loans /> : <TrustedLenders />}
+      {section === "Listings" ? <Listings /> : section === "Loans" ? <Loans /> : section === "Failed notifications" ? <FailedNotifications /> : <TrustedLenders />}
     </section>
   </Announcement.Provider>;
 }
@@ -131,4 +141,5 @@ export default function ModerationPage() {
       admin ? <ModerationPanel /> : <p>Administrator access is required.</p>}
   </div>;
 }
+
 

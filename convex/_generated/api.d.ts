@@ -15,6 +15,7 @@ import type * as identity from "../identity.js";
 import type * as lib_member from "../lib/member.js";
 import type * as listings from "../listings.js";
 import type * as loans from "../loans.js";
+import type * as notifications from "../notifications.js";
 import type * as webhooks from "../webhooks.js";
 
 import type {
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   "lib/member": typeof lib_member;
   listings: typeof listings;
   loans: typeof loans;
+  notifications: typeof notifications;
   webhooks: typeof webhooks;
 }>;
 

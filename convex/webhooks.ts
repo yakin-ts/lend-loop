@@ -21,8 +21,8 @@ export async function verify(payload: string, signature: string, secret: string)
   return crypto.subtle.verify("HMAC", await key(secret), bytes, encoder.encode(payload));
 }
 
-export async function sendEvent(eventId: string, type: string) {
-  const payload = JSON.stringify({ eventId, type, issuedAt: Date.now() });
+export async function sendEvent(eventId: string, type: string, recipient?: string) {
+  const payload = JSON.stringify({ eventId, type, recipient, issuedAt: Date.now() });
   const response = await fetch(required("N8N_WEBHOOK_URL"), {
     method: "POST",
     redirect: "error",
@@ -31,3 +31,4 @@ export async function sendEvent(eventId: string, type: string) {
   });
   if (!response.ok) throw new Error(`Webhook returned HTTP ${response.status}`);
 }
+
