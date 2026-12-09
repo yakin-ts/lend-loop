@@ -1,4 +1,4 @@
-# LendLoop
+﻿# LendLoop
 
 ## Local development
 
@@ -41,3 +41,18 @@ Run `node scripts/check-loans.mjs` against your configured development deploymen
 ### Two-session browser check
 
 Start the app on port 3107, or set `APP_ORIGIN` to its local URL. With a Clerk development instance and Edge installed, run `node --env-file=.env.local scripts/check-loan-ui.mjs`. Set `BROWSER_CHANNEL=chrome` to use Chrome. The check creates two temporary development accounts, uses separate browser contexts for the borrower and lender, and drives listing creation, request, approval, conflict feedback and return through the UI. It archives the listing and deletes the temporary accounts after the run.
+
+## Provision a development administrator
+
+1. Sign in to LendLoop with the reviewer's Clerk development account. Copy its exact Clerk user ID (`user_�`) from the Clerk Dashboard, or from **Development checks ? Convex identity** in the app.
+2. As a Convex project developer, open the **development deployment** in the Convex Dashboard. Under **Functions**, select the internal mutation `admin:setAccess` and run it with the arguments below, replacing the example ID.
+
+   ```json
+   { "clerkUserId": "user_REPLACE_WITH_REVIEWER_ID", "enabled": true }
+   ```
+
+3. Open **Moderation** in the navigation or visit `/admin`. Removing a listing archives it and preserves its loans. Trust applies to the lender across their listings and gives them a member-visible badge. Use **Trusted lenders → Revoke trust** to remove the badge across all listings for that lender, even after their last listing is archived. Admin access is a separate grant.
+4. To revoke access, run the same internal mutation with the same ID and `"enabled": false`. The account returns to ordinary member access.
+
+Run `node scripts/check-admin.mjs` with developer CLI access to your development deployment to verify all three moderation operations. The script calls Convex directly as a signed-out caller, ordinary members and a temporary admin. It archives its test listing and revokes the temporary grant. The test loan remains in history.
+

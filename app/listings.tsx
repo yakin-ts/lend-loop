@@ -119,6 +119,7 @@ function MemberBoard({ mine }: { mine: boolean }) {
       <ul className="grid gap-4 sm:grid-cols-2">{visible.map(tool => <li key={tool._id} className="min-w-0 space-y-2 rounded-lg border border-stone-300 bg-white p-5 wrap-anywhere">
         <h3 className="font-serif text-2xl text-emerald-950">{tool.name}</h3>
         <p>{tool.category} · {tool.reservation ? `Reserved · ${tool.reservation.startDate} through ${tool.reservation.endDate}` : tool.available ? "Available" : "Unavailable"}</p>
+        {tool.trustedLender && <p className="text-sm font-semibold text-emerald-800">Trusted lender</p>}
         <p>Condition: {tool.condition}</p><p className="whitespace-pre-wrap">{tool.description}</p>
         {!tool.mine && tool.acceptingRequests && <BorrowTool listingId={tool._id} reserved={Boolean(tool.reservation)} />}
         {tool.mine && <div className="flex gap-2">
@@ -137,6 +138,3 @@ export function ListingsScreen({ mine = false }: { mine?: boolean }) {
   if (isSignedIn) return <p role="alert">Your session could not be verified. Please sign in again.</p>;
   return mine ? <section><h1 className="font-serif text-3xl">My listings</h1><p className="mt-3">Sign in to manage your tools.</p></section> : <PublicBoard />;
 }
-
-
-
