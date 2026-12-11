@@ -1,5 +1,32 @@
 # LendLoop
 
+## Reviewer walkthrough
+
+Complete **Local development** and **Development webhook** below, including publication of the reminders workflow and configuration of the current tunnel URL. Keep Docker and the app running. From the project root, provision the reviewer fixtures and open the three roles in isolated Edge browser sessions:
+
+```powershell
+node --env-file=.env.local scripts/reviewer-demo.mjs seed
+node --env-file=.env.local scripts/reviewer-demo.mjs open
+```
+
+The seed reuses three dedicated Clerk development accounts and their Convex listings. Only the reviewer admin gets a grant. The launcher signs each account in using a short-lived ticket. It defaults to http://localhost:3000; set `APP_ORIGIN` for a different local port or `BROWSER_CHANNEL=chrome` for Chrome. Press Enter in the launcher terminal to close the sessions.
+
+1. **Public board.** In a signed-out window, find **Reviewer cordless drill** under Power tools. The separate **Reviewer folding ladder** already has an approved loan due two UTC days before initial seeding.
+2. **Borrower.** On the tool board, request the drill for tomorrow. In **My requests**, it should be pending.
+3. **Lender.** Open **Incoming requests** and approve the drill. Watch the borrower’s status change to approved and the drill disappear from the public board. Expand **Recent automation activity** on the loan to see its request and approval notifications.
+4. **Admin.** In **Moderation → Loans**, find the drill and ladder. The other two sessions have member access.
+5. **Daily reminders.** Run **LendLoop daily overdue reminders** twice in the n8n editor. The ladder loan’s activity should contain one reminder for today. Confirm its return in the lender session and run the workflow again. The returned loan receives no further reminder.
+6. **Return and restore.** Confirm the drill return as the lender. It becomes publicly available again. Rerun `seed` to prepare another overdue loan while preserving completed loan history. If a rehearsal stops with the drill reserved, use `open` to finish its return first.
+
+For an automated rehearsal against these same seeded accounts, run `node --env-file=.env.local scripts/reviewer-demo.mjs verify`. It returns both tools and restores an overdue fixture on success.
+
+| Focused check | Command |
+| --- | --- |
+| Cross-user denials, racing approvals and invalid returns | `node scripts/check-loans.mjs` |
+| Direct member/admin access boundaries and revocation | `node scripts/check-admin.mjs` |
+| Invalid webhook and callback signatures | `$webhookUrl = pnpm exec convex env get N8N_WEBHOOK_URL`, then `node --env-file=.env.local scripts/check-webhook-signatures.mjs $webhookUrl` |
+| Duplicate reminders, lost acknowledgment and return during a run | `node --env-file=.env.local scripts/check-reminders.mjs` |
+
 ## Local development
 
 1. Install dependencies with `pnpm install` and copy `.env.example` to `.env.local`.

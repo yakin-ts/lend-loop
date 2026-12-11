@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState } from "react";
-import { useConvexAuth, useMutation, usePaginatedQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery, usePaginatedQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
@@ -11,6 +11,8 @@ type Role = "borrower" | "lender";
 const button = "rounded-md border border-stone-400 px-4 py-2 text-sm font-medium disabled:opacity-50";
 
 function RequestCard({ loan, role }: { loan: Doc<"loans">; role: Role }) {
+  const [expanded, setExpanded] = useState(false);
+  const activity = useQuery(api.notifications.loanActivity, expanded ? { loanId: loan._id } : "skip");
   const approve = useMutation(api.loans.approve);
   const decline = useMutation(api.loans.decline);
   const confirmReturn = useMutation(api.loans.confirmReturn);
@@ -41,6 +43,13 @@ function RequestCard({ loan, role }: { loan: Doc<"loans">; role: Role }) {
     {role === "borrower" && loan.status === "approved" && <p>Return the tool by {loan.endDate}. The lender confirms its return.</p>}
     {loan.status === "declined" && role === "borrower" && <Link className="underline" href="/">Browse tools</Link>}
     {loan.status === "returned" && <p>Return confirmed. This loan is complete.</p>}
+    <details className="border-t border-stone-200 pt-2 text-sm" onToggle={e => setExpanded(e.currentTarget.open)}>
+      <summary>Recent automation activity</summary>
+      {!activity ? <p>Loading activity…</p> : !activity.length ? <p>No activity recorded.</p> :
+        <ul className="space-y-1 pt-2">{activity.map(row => <li key={row.id}>
+          {row.type === "loan.overdue" ? "Overdue reminder" : row.type === "loan.requested" ? "Request notification" : row.type === "loan.approved" ? "Approval notification" : "Decline notification"} · {row.delivery} · {new Date(row.at).toLocaleString()}
+        </li>)}</ul>}
+    </details>
     {error && <p role="alert" className="text-red-800">{error}</p>}
   </li>;
 }
@@ -57,6 +66,3 @@ export function RequestsScreen({ role }: { role: Role }) {
     {isAuthenticated && status === "CanLoadMore" && <button className={button} onClick={() => loadMore(12)}>Load more requests</button>}
   </section>;
 }
-
-
-

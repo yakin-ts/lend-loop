@@ -2,6 +2,9 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
+  reviewerFixtures: defineTable({
+    lender: v.string(), drill: v.id("listings"), ladder: v.id("listings"), overdue: v.id("loans"),
+  }).index("by_lender", ["lender"]),
   admins: defineTable({ clerkUserId: v.string() }).index("by_user", ["clerkUserId"]),
   trustedLenders: defineTable({ owner: v.string() }).index("by_owner", ["owner"]),
   listings: defineTable({
@@ -37,5 +40,5 @@ export default defineSchema({
     loanId: v.optional(v.id("loans")),
     attempts: v.optional(v.number()),
     delivery: v.optional(v.union(v.literal("pending"), v.literal("delivered"), v.literal("exhausted"))),
-  }).index("by_loan_reminder_day", ["loanId", "reminderDay"]).index("by_recipient_delivery", ["recipient", "delivery"]).index("by_delivery", ["delivery"]),
+  }).index("by_loan", ["loanId"]).index("by_loan_reminder_day", ["loanId", "reminderDay"]).index("by_recipient_delivery", ["recipient", "delivery"]).index("by_delivery", ["delivery"]),
 });

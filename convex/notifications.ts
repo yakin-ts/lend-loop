@@ -64,3 +64,16 @@ export const markRead = mutation({
     }
   },
 });
+
+export const loanActivity = query({
+  args: { loanId: v.id("loans") },
+  handler: async (ctx, { loanId }) => {
+    const user = await member(ctx);
+    const loan = await ctx.db.get("loans", loanId);
+    if (!loan || (loan.borrower !== user && loan.lender !== user)) return [];
+    const rows = await ctx.db.query("workflowEvents").withIndex("by_loan", q => q.eq("loanId", loanId)).order("desc").take(5);
+    return rows.map(row => ({
+      id: row._id, type: row.type, delivery: row.delivery, at: row._creationTime,
+    }));
+  },
+});
