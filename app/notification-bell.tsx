@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -69,7 +69,7 @@ export function NotificationBell() {
               className="block px-4 py-3 hover:bg-stone-50 focus-visible:outline-offset-[-3px]">
               <div className="flex items-center gap-2">
                 {note.unread && <span className="size-2 shrink-0 rounded-full bg-emerald-700"><span className="sr-only">Unread</span></span>}
-                <strong className="text-sm text-emerald-950">{incoming ? "New borrowing request" : note.type === "loan.approved" ? "Request approved" : "Request declined"}</strong>
+                <strong className="text-sm text-emerald-950">{incoming ? "New borrowing request" : note.type === "loan.overdue" ? "Tool return overdue" : note.type === "loan.approved" ? "Request approved" : "Request declined"}</strong>
               </div>
               <p className="mt-1 wrap-anywhere">{note.toolName}</p>
               <time dateTime={date.toISOString()} className="text-xs text-stone-600">{date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>

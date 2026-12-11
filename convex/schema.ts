@@ -25,18 +25,17 @@ export default defineSchema({
     decidedAt: v.optional(v.number()),
     returnedAt: v.optional(v.number()),
   }).index("by_listing_status_end", ["listingId", "status", "endDate"])
+    .index("by_status_end", ["status", "endDate"])
     .index("by_borrower", ["borrower"])
     .index("by_lender", ["lender"]),
   workflowEvents: defineTable({
     type: v.string(),
     confirmedAt: v.optional(v.number()),
+    reminderDay: v.optional(v.string()),
     readAt: v.optional(v.number()),
     recipient: v.optional(v.string()),
     loanId: v.optional(v.id("loans")),
     attempts: v.optional(v.number()),
     delivery: v.optional(v.union(v.literal("pending"), v.literal("delivered"), v.literal("exhausted"))),
-  }).index("by_recipient_delivery", ["recipient", "delivery"]).index("by_delivery", ["delivery"]),
+  }).index("by_loan_reminder_day", ["loanId", "reminderDay"]).index("by_recipient_delivery", ["recipient", "delivery"]).index("by_delivery", ["delivery"]),
 });
-
-
-

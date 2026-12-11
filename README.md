@@ -1,4 +1,4 @@
-﻿# LendLoop
+# LendLoop
 
 ## Local development
 
@@ -21,6 +21,8 @@ The signed-in **Send development event** button calls `events:trigger`. Convex c
    docker compose --env-file .env.local exec -T n8n n8n publish:workflow --id=lendLoopErrors01
    docker compose --env-file .env.local exec -T n8n n8n import:workflow --input=/workflows/events.json
    docker compose --env-file .env.local exec -T n8n n8n publish:workflow --id=lendLoopEvents01
+   docker compose --env-file .env.local exec -T n8n n8n import:workflow --input=/workflows/reminders.json
+   docker compose --env-file .env.local exec -T n8n n8n publish:workflow --id=lendLoopRemind01
    docker compose --env-file .env.local restart n8n
    ```
 
@@ -81,6 +83,14 @@ A request atomically queues a lender notification. Approval and decline queue bo
 Convex schedules up to three attempts, initially immediately, then 15 and 60 seconds after the preceding attempt. After a final 180-second acknowledgment window, an unconfirmed event appears under **Moderation → Failed notifications**. A late valid receipt reconciles the event to delivered. The recipient can see their ten most recent delivered events in the notification bell beside their account menu. The linked n8n error workflow records the failed execution and node for diagnosis.
 
 With the webhook running, execute `node scripts/check-notifications.mjs` against the development deployment to check recipient isolation, all three transitions and duplicate confirmation.
+
+## Daily overdue reminders
+
+Publish the reminder workflow using the import commands above. Leave n8n running for its **09:00 UTC** daily schedule, or open **LendLoop daily overdue reminders** in the n8n editor and execute it manually. It uses the existing signed connection from Docker to the Convex HTTP site.
+
+The workflow fetches approved loans due before the current UTC day in pages of 50. It sends a signed result for each loan. Convex checks the loan again and writes a borrower-visible mock reminder in the same transaction as the duplicate check. The key is the loan ID and UTC reminder day. A repeat write returns the original event ID, including after a lost acknowledgment. A loan returned before its first write is skipped. HTTP nodes try up to three times and route failed workflow executions to the shared error workflow.
+
+With the development services running and the workflow imported, run `node --env-file=.env.local scripts/check-reminders.mjs`. It appends temporary overdue loans, runs the exported n8n workflow twice, discards one successful response, retries concurrent writes and checks a return between fetch and write. The check returns its fixtures and archives the listing. Reminder entries remain in history.
 
 ## Borrowing rules
 
