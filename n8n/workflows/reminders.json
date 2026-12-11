@@ -1,0 +1,232 @@
+{
+  "id": "lendLoopRemind01",
+  "name": "LendLoop daily overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "id": "daily-at-09-utc",
+      "name": "Daily at 09 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "run-manually",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        170
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "sign-page-request",
+      "name": "Sign page request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nfunction signed(message) {\n  const payload = JSON.stringify({...message, issuedAt: Date.now()});\n  const signature = crypto.createHmac('sha256', $env.CALLBACK_SIGNING_SECRET).update(payload).digest('hex');\n  return {json: {payload, signature}};\n}\nconst {day = new Date().toISOString().slice(0, 10), cursor = null} = $input.first().json;\nreturn [signed({type: 'reminder.list', day, cursor})];"
+      }
+    },
+    {
+      "id": "fetch-overdue-page",
+      "name": "Fetch overdue page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_CALLBACK_URL.replace('/webhooks/n8n', '/webhooks/reminders') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({payload: $json.payload}) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "sign-reminder-results",
+      "name": "Sign reminder results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nfunction signed(message) {\n  const payload = JSON.stringify({...message, issuedAt: Date.now()});\n  const signature = crypto.createHmac('sha256', $env.CALLBACK_SIGNING_SECRET).update(payload).digest('hex');\n  return {json: {payload, signature}};\n}\nconst {loanIds, day} = $input.first().json;\nreturn loanIds.map(loanId => signed({type: 'reminder.record', day, loanId}));"
+      }
+    },
+    {
+      "id": "record-mock-reminders",
+      "name": "Record mock reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_CALLBACK_URL.replace('/webhooks/n8n', '/webhooks/reminders') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({payload: $json.payload}) }}",
+        "options": {
+          "timeout": 15000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "next-page",
+      "name": "Next page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        160
+      ],
+      "parameters": {
+        "jsCode": "const {cursor, day} = $input.first().json;\nreturn cursor === null ? [] : [{json: {cursor, day}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Daily at 09 UTC": {
+      "main": [
+        [
+          {
+            "node": "Sign page request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Sign page request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign page request": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue page": {
+      "main": [
+        [
+          {
+            "node": "Sign reminder results",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Next page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign reminder results": {
+      "main": [
+        [
+          {
+            "node": "Record mock reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next page": {
+      "main": [
+        [
+          {
+            "node": "Sign page request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "errorWorkflow": "lendLoopErrors01",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}
