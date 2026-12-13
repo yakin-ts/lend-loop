@@ -1,5 +1,9 @@
 # LendLoop
 
+LendLoop is a neighborhood tool board. A lender lists a drill, a borrower requests dates, and the lender approves and records its return. Clerk handles sign-in, Convex enforces booking rules, and n8n delivers mock notifications and daily reminders.
+
+**First run:** [Local development](#local-development) → [Development webhook](#development-webhook) → [Reviewer walkthrough](#reviewer-walkthrough). The seed supplies three accounts, one available drill and a separate overdue loan.
+
 ## Reviewer walkthrough
 
 Complete **Local development** and **Development webhook** below, including publication of the reminders workflow and configuration of the current tunnel URL. Keep Docker and the app running. From the project root, provision the reviewer fixtures and open the three roles in isolated Edge browser sessions:
@@ -29,10 +33,12 @@ For an automated rehearsal against these same seeded accounts, run `node --env-f
 
 ## Local development
 
-1. Install dependencies with `pnpm install` and copy `.env.example` to `.env.local`.
+Prerequisites for the verified Windows setup are Node.js 26, pnpm 12.16.1, Docker Desktop running Linux containers, and development accounts for Clerk and Convex. Edge or Chrome is needed for the automated browser walkthrough.
+
+1. From a fresh clone run `pnpm install --frozen-lockfile` and `Copy-Item .env.example .env.local` in PowerShell.
 2. In your Clerk development application, activate the Convex integration. Copy the publishable key and secret key into the matching entries in `.env.local`.
 3. Run `pnpm exec convex dev` and select your development deployment. The CLI writes its deployment name and URL to `.env.local`. Set `CLERK_JWT_ISSUER_DOMAIN` in that deployment's environment settings to the full Clerk Frontend API URL, including HTTPS. Wait for the functions to sync.
-4. In a second terminal run `pnpm dev`. Open http://localhost:3000 and sign in. The home page displays the Clerk user ID returned by the protected Convex query.
+4. In a second terminal run `pnpm dev`. Open http://localhost:3000 and sign in. Expand **Development checks** below the board to see the Clerk user ID returned by the protected Convex query.
 5. Run `pnpm exec convex run identity:current '{}'` against the same deployment. This call has no user identity and should fail with `UNAUTHENTICATED`.
 
 ## Development webhook
@@ -41,7 +47,7 @@ The signed-in **Send development event** button calls `events:trigger`. Convex c
 
 1. In the ignored `.env.local`, set `NEXT_PUBLIC_CONVEX_SITE_URL` to your deployment's HTTPS **.convex.site** URL. Generate two separate keys with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` run twice. Save them as `EVENT_SIGNING_SECRET` and `CALLBACK_SIGNING_SECRET`. Set the same two variables in your Convex development deployment's environment settings.
 2. Start Docker Desktop's Linux engine and run `docker compose --env-file .env.local up -d`. The editor listens at http://localhost:5678. The tunnel forwards to an nginx container that exposes only `/webhook/lendloop-events`. n8n receives only its two workflow keys and the callback URL from the app configuration. Use this instance for trusted workflows since its Code nodes can access these variables.
-3. Import and publish the workflow once, then restart n8n to register its production webhook. The named volume retains the published workflow. Reimport and republish after changing the export.
+3. On a fresh Docker volume, open http://localhost:5678, finish the local owner setup if prompted, and wait until `(Invoke-WebRequest -UseBasicParsing http://localhost:5678/healthz/readiness).StatusCode` returns **200**. This allows database migrations to finish before the import CLI accesses the volume. Import and publish the three workflows, then restart n8n to register its production webhook. The named volume retains the published workflow. Reimport and republish after changing the export.
 
    ```powershell
    docker compose --env-file .env.local exec -T n8n n8n import:workflow --input=/workflows/errors.json
@@ -133,7 +139,7 @@ Start the app on port 3107, or set `APP_ORIGIN` to its local URL. With a Clerk d
 
 ## Provision a development administrator
 
-1. Sign in to LendLoop with the reviewer's Clerk development account. Copy its exact Clerk user ID (`user_�`) from the Clerk Dashboard, or from **Development checks ? Convex identity** in the app.
+1. Sign in to LendLoop with the reviewer's Clerk development account. Copy its exact Clerk user ID (`user_...`) from the Clerk Dashboard, or from **Development checks → Convex identity** in the app.
 2. As a Convex project developer, open the **development deployment** in the Convex Dashboard. Under **Functions**, select the internal mutation `admin:setAccess` and run it with the arguments below, replacing the example ID.
 
    ```json
@@ -145,3 +151,32 @@ Start the app on port 3107, or set `APP_ORIGIN` to its local URL. With a Clerk d
 
 Run `node scripts/check-admin.mjs` with developer CLI access to your development deployment to verify all three moderation operations. The script calls Convex directly as a signed-out caller, ordinary members and a temporary admin. It archives its test listing and revokes the temporary grant. The test loan remains in history.
 
+## Architecture and privacy
+
+| Boundary | Responsibility and data |
+| --- | --- |
+| Browser → Clerk → Convex | Clerk authenticates the session. Convex verifies the issuer and audience and derives ownership from the verified identity. Every privileged operation checks its caller on the server. |
+| Public board → Convex | A dedicated query projects just tool name and category. Owner identifiers, loan history and descriptions stay out of the public response. |
+| Loan mutation → n8n | Convex reserves dates and queues the event in the transaction that updates the loan. The signed event carries its ID, type, recipient identifier and timestamp. Tool descriptions, email addresses and borrower profiles stay out of the payload. |
+| n8n → Convex | Signed callbacks confirm mock delivery. The overdue workflow pages through loan IDs, then Convex checks the loan again and derives the borrower before recording a reminder. Borrowers and lenders can inspect recent activity on their own loans. |
+
+### Configuration ownership
+
+Keep local values in the ignored `.env.local`. Set deployment values in the **development** environment in Convex Dashboard → Settings → Environment Variables.
+
+| Setting | Where it belongs |
+| --- | --- |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Local app. The reviewer launcher also uses the development secret to mint short-lived role sessions. |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex deployment. Use the HTTPS Frontend API URL for the same Clerk instance. |
+| `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` | Local app and CLI. The site URL hosts HTTP actions; the client URL serves the reactive database API. |
+| `EVENT_SIGNING_SECRET`, `CALLBACK_SIGNING_SECRET` | Set each key to the same value on both ends of its direction: Convex deployment and local Compose environment. Generate two independent keys. |
+| `N8N_WEBHOOK_URL` | Convex deployment. Use the public tunnel URL plus the published workflow path. |
+
+Docker passes only the workflow keys and callback URL to n8n from the application configuration. The exported workflows reference environment variables. The n8n error workflow records workflow, execution and failed-node identifiers for troubleshooting.
+
+## Known limitations and production changes
+
+- **Delivery.** A delivered event represents a logged mock notification. Before adding email or SMS, pass the stable event ID as the provider idempotency key, track provider receipts, and alert on exhausted deliveries. Add an audited redelivery action that preserves the original ID.
+- **Hosting.** The quick tunnel changes address after a restart, and the daily schedule requires n8n to be running. Use stable HTTPS ingress, a private editor, persistent storage with tested backups, pinned container versions and monitoring for missed schedules.
+- **Secrets and access.** Use separate production Clerk and Convex instances, managed secrets and a tested signing-key rotation procedure. Restrict workflow editing and runner access because the development Code nodes can read their environment. Exclude reviewer provisioning from the production deployment and audit moderation grants and changes.
+- **Data and scale.** Loan history survives listing removal and the demo keeps workflow records. Define retention periods for application records and execution logs, paginate the main tool board, and monitor indexed query load. Dates use inclusive UTC calendar days; a regional rollout should explicitly define the lending timezone.
